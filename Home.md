@@ -1,1 +1,1 @@
-Welcome to the MSHR-rich wiki!
+Welcome to the MSHR-rich wiki! Use the right panel to navigate through the pages.
