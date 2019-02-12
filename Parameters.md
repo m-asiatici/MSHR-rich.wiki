@@ -1,51 +1,38 @@
-***TODO: Use same names as in the GUI. Make it more like a documentation for the GUI rather than the .conf file.***
+# Inputs
+The **number of inputs** must be a power of two -- input ports can have their `ARVALID` tied to `0` if not used. All input ports share the same parameters.
 
-# Number of input ports and reorder buffers
-`numInputs` is the number of input ports. It must be a power of two (input ports can have their `ARVALID` tied to `0` if not used).
+The **address width** defines the address span that can be accessed through the memory system, which will be `2 ^ (address width)`. Using the smallest possible value to minimize the width of the cache line tags and thus save FPGA resources.
 
-If `numROB` is `false`, no reorder buffers are instantiated and the input ports can return responses out-of-order. If `numROB` is `true`, reorder buffers of depth `2 ^ reqIdWidth` will be instantiated in front of each input port.
+The memory system can return responses out of order. If the AXI masters connected to the inputs support out-of-order responses, the **ID width** defines the width of the `ARID` and `RID` AXI signals. Since each outstanding read from the same port needs a different ID, the maximum number of outstanding reads will be `2 ^ (ID width)`.
 
-# IO interface widths
-There are two classes of parameters: one for the input ports (slave), one for the output port (master). All input and all output ports will share the same parameters.
+For AXI masters that require in-order responses, it is possible to instantiate **reorder buffers** (ROBs) in front of each input. In this case, the **depth** of the reorder buffer defines the maximum number of outstanding reads from each input port. Input ports will still have `ARID` and `RID` signals but will be dangling and can be disregarded.
 
-## Address width
-The size of the memory region that can be accessed is defined by the address width of the input ports `reqAddrWidth` and corresponds to `2 ^ reqAddrWidth` bytes. The address width of the output port `memAddrWidth` can be larger; the addresses of the requests that will be sent to the output port range from `memAddrOffset` to `memAddrOffset + 2 ^ reqAddrWidth - 1`.
-
-## ID width
-On the input side, `reqIdWidth` affects the maximum number of outstanding reads (`2 ^ reqIdWidth`). If `useROB` is false (see Reorder buffers), `reqIdWidth` corresponds to the width of the `ARID` and `RID` input ports; if `useROB` is `true`, `ARID` will be ignored, `RID` will be tied to zero and reorder buffers of depth `2 ^ reqIdWidth` will be instantiated in front of each input port.
-`memIdWidth` controls the width of `ARID` and `RID` on the output port but has no practical impact as the output port currently behaves as an AXI4-Lite port, expecting in-order responses. However, we left this degree of freedom as it is relatively straightforward to write an out-of-order ExternalMemoryArbiter that can make use of the ID fields on the output side.
-
-## Data width
-`reqDataWidth` and `memDataWidth` are the width of the `RDATA` signal of input and output ports respectively. They must be powers of two as per AXI4 specifications. `memDataWidth` must be greater or equal than `reqDataWidth`.
+Increasing the ID width or using deeper ROBs increases resources but also the effectiveness of the memory system by increasing the probability to merge requests to the same wide block returned from memory. However, there is no advantage in using an ROB depth larger than the number of outstanding reads that the AXI master can supply.
 
 # Number of banks
-Set by `numReqHandlers`. Must be a power of two.
+The number of requests and responses that the memory system can ideally sustain corresponds to the **number of banks**. For optimal performance, it should be matched to the number of inputs and to the throughput that each input can sustain. For example, if inputs can sustain one request and one response per cycle, the number of banks should be at least equal to the number of inputs. Note that, in practice, the average number of requests and responses per cycle will be lower than the number of banks due to crossbar collisions and to response handling.
 
-# Cache parameters
-All parameters refer to a single cache bank.
-Number of ways: `numCacheWays`. Must be a power of two.
-Cache size in bytes, per bank: `cacheSizeBytes`. Must be a power of two. Total cache size is `cacheSizeBytes x numReqHandlers` bytes.
-The cache line size is `memDataWidth`.
-Resulting number of cache sets: `cacheSizeBytes / ((memDataWidth / 8) / numCacheWays)`. Given that block RAMs have a minimum depth of 512 entries on Xilinx 7 Series, UltraScale and UltraScale+ FPGAs, `cacheSizeBytes` smaller than `memDataWidth/8 x 512 / numCacheWays` will result in block RAM wastage.
+# Cache
+Caches are n-way set-associative; the width of cache lines corresponds to the data width of the external memory interface. The cache can be made **blocking** by ticking the corresponding check box.
 
-The cache size can be artificially reduced at runtime through the profiling port. This allows experimenting with different cache sizes without having to re-synthesize the system every time. `cacheSizeReductionWidth` controls the size of the maximum cache size divider that can be written to address 8 of the profiling port. The effective cache size per bank will be `cacheSizeBytes / (2 ^ cache_divider)`, so if `cacheSizeReductionWidth = 2`, the effective cache sizes that can be selected at runtime are `cacheSizeBytes`, `cacheSizeBytes / 2`, `cacheSizeBytes / 4` and `cacheSizeBytes / 8`.
+The cache is optional: if the cache is disabled, data returned from memory will be used to serve the respective primary and secondary misses and then will be discarded.
 
-# MHA parameters
+The cache size can be artificially reduced at runtime through the profiling port. This allows experimenting with different cache sizes without having to re-synthesize the system every time. The cache size can be reduced in powers of two up to the value set in **Max runtime size reduction**. See [IO Interfaces](https://github.com/m-asiatici/MSHR-rich/wiki/IO-interfaces) for more information. Only a maximum value equal to 8 has been tested; if you want to experiment with different values please get in touch with us.
 
-## Hash table-based MHA
-`numHashTables` and `numMSHRPerHashTable` should be self-explanatory. `numMSHRPerHashTable` must be a power of two and, on Xilinx FPGAs, it is not worth setting it to less than 512 due to the minimum block RAM depth. If `sameHashFunction` is true, all hash tables will use the same hash function, turning the cuckoo hash table into a set-associative hash table. `mshrAssocMemorySize` represents the size of the stash. Note that, in the current implementation, the maximum number of pending displaced entries is limited to `mshrAssocMemorySize - 4`, where 4 is the length of the MSHR buffer pipeline. In the FPGA'19 paper, we reported `mshrAssocMemorySize - 4` as the stash size. Good values are in the range of 6 to 8; larger values make timing closure at 200 MHz challenging. `mshrAlmostFullRelMargin` can be used to artificially reduce the maximum fraction of used MSHRs; it was initially introduced to limit the number of hash table collisions, we currently do not see any practical interest in setting to a non-zero value.
+# Miss Handling Architecture (MHA)
+If **Blocking cache** is disabled, the number of miss status holding registers (MSHR) and subentries can be configured here.
 
-`numSubentriesPerRow` controls the number of subentry slots per row in the subentry buffer. `subentryAddrWidth` is the address width of the subentry buffer, so the total number of subentry rows is `2 ^ subentryAddrWidth`. `2 ^ subentryAddrWidth` should be larger than `numHashTables x numMSHRPerHashTable`, otherwise it will limit the maximum number of MSHRs that can be simultaneously used, since each MSHR must have at least one subentry row. `nextPtrCacheSize` is the size of the fully-associative cache for the tail addresses of the subentry linked list; higher numbers provide better performance when many MSHRs have multiple rows, but numbers larger than 8 may cause timing issues at 200 MHz. `blockOnNextPtr` can be set to true to simulate a subentry buffer without linked list: for simplicity, a few entries may still end up on a separate row, but we stall any further request at the input of the MSHR as soon as one additional row is allocated for the same MSHR.
+If **Associative MHA** is enabled, MSHRs will be stored in registers and each MSHR will get a fixed number of subentries. The MHA will stall whenever it runs out of MSHRs or one MSHR runs out of subentries.
 
-## Blocking cache (no MHA)
-Set `numHashTables` and `numMSHRPerHashTable` both to `0`.
+If **Associative MHA** is disabled, MSHRs will be stored in hash tables. If **Cuckoo hashing** is disabled, all hash tables will use the same hash function, similarly to a set-associative cache; otherwise, cuckoo hashing will be used.
 
-## Associative MHA
-Set `numHashTables = 0`. `numMSHRPerHashTable` will be the total number of associative MSHRs, each with `numSubentriesPerRow` subentries. All other parameters are ignored.
+If **Enable linked list** is disabled, the MHA will stall as soon as an MSHR needs more than one row of subentries.
 
-# External memory arbiter/demux
-`memMaxOutstandingReads` controls the maximum number of outstanding reads on the output port. It must be a power of two and, for optimal performance, it should be greater than or equal to the external memory latency in cycles.
+# External Memory
+Only memory systems with **one output** have been tested so far. Please get in touch with us if you want to try our development system with multiple output ports.
 
-**EXPERIMENTAL FEATURES**, not fully tested:
+Output **address width** should be greater than or equal to the address width of the input ports. **Address Offset** can be used to add a constant address offset to the addresses that have been received from the inputs before sending them to memory. It can be useful if the memory is mapped to an address range that does not start at address 0.
 
-`numMemoryPorts`: if not one, increases the number of output ports. Requests are distributed across multiple ports in a round-robin fashion. Tested in simulation but not on the FPGA.
+**ID Width** is the width of `ARID` and `RID` on the output port. Currently, they will be always tied to 0 as the memory system expects the external memory to respond in-order. Get in touch with us if you want to test our experimental out-of-order memory interface.
+
+**Max Outstanding Requests** controls the maximum number of outstanding reads on the output port. For optimal performance, it should be greater than or equal to the external memory latency in cycles.
