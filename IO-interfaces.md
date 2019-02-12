@@ -13,13 +13,15 @@ If _useROB_ is disabled, the ports are essentially AXI4 lite augmented with the 
   * Bit 0: write 1 to clear reset all performance counters
   * Bit 1: write 1 to take a snapshot of all performance counters. Make sure to take a snapshot before reading the counters!
   * Bit 2: write 1 to invalidate the entire cache
-  * Bit 3: write 1 to enable the cache (cache is enabled by default)
+  * Bit 3: write 1 to enable the cache (cache, if present, is enabled by default)
   * Bit 4: write 1 to disable the cache
-* Address 8: cache size divider. The effective cache size will be `cacheSizeBytes x numReqHandlers / (2 ^ cache_divider)`. The maximum valid `cache_divider` is `2 ^ cacheSizeReductionWidth - 1` (see [Parameters](Parameters)).
+* Address 8: cache size divider. The effective cache size will be `(cache size in bytes) x (number of banks) / (2 ^ log_2_cache_divider)`. The maximum valid `log_2_cache_divider` is currently 3, yielding a divider of 8. Get in touch with us if you want to increase this value.
 * Address 16: maximum allowed number of MSHRs per bank.
 
 ## Read memory map
- ***TODO*** For now, use the functions defined in `fpgamshr.h`.
+ ***TODO***
+
+For now, use the functions defined in `fpgamshr.h`.
 
 ## Disabling profiling
 Profiling can be disabled by setting `enable = false` in the `Profiling` object in `src/main/scala/profiling/Profiling.scala`. Disabling profiling saves about 10k slices. The area numbers mentioned in the paper refer to a memory system with profiling disabled.
