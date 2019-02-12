@@ -20,3 +20,6 @@ If _useROB_ is disabled, the ports are essentially AXI4 lite augmented with the 
 
 ## Read memory map
  ***TODO*** For now, use the functions defined in `fpgamshr.h`.
+
+## Disabling profiling
+Profiling can be disabled by setting `enable = false` in the `Profiling` object in `src/main/scala/profiling/Profiling.scala`. Disabling profiling saves about 10k slices. The area numbers mentioned in the paper refer to a memory system with profiling disabled.
