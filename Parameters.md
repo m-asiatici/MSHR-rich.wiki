@@ -1,4 +1,4 @@
-***TODO: Use same names as in the GUI***
+***TODO: Use same names as in the GUI. Make it more like a documentation for the GUI rather than the .conf file.***
 
 # Number of input ports and reorder buffers
 `numInputs` is the number of input ports. It must be a power of two (input ports can have their `ARVALID` tied to `0` if not used).
@@ -6,7 +6,7 @@
 If `numROB` is `false`, no reorder buffers are instantiated and the input ports can return responses out-of-order. If `numROB` is `true`, reorder buffers of depth `2 ^ reqIdWidth` will be instantiated in front of each input port.
 
 # IO interface widths
-There are two classes of parameters: one for the input ports (slave), one for the output port (master).
+There are two classes of parameters: one for the input ports (slave), one for the output port (master). All input and all output ports will share the same parameters.
 
 ## Address width
 The size of the memory region that can be accessed is defined by the address width of the input ports `reqAddrWidth` and corresponds to `2 ^ reqAddrWidth` bytes. The address width of the output port `memAddrWidth` can be larger; the addresses of the requests that will be sent to the output port range from `memAddrOffset` to `memAddrOffset + 2 ^ reqAddrWidth - 1`.
@@ -44,9 +44,8 @@ Set `numHashTables` and `numMSHRPerHashTable` both to `0`.
 Set `numHashTables = 0`. `numMSHRPerHashTable` will be the total number of associative MSHRs, each with `numSubentriesPerRow` subentries. All other parameters are ignored.
 
 # External memory arbiter/demux
-`memMaxOutstandingReads` controls the maximum number of outstanding reads on the output port. It must be a power of two and should be greater or equal to the external memory latency.
+`memMaxOutstandingReads` controls the maximum number of outstanding reads on the output port. It must be a power of two and, for optimal performance, it should be greater than or equal to the external memory latency in cycles.
 
 **EXPERIMENTAL FEATURES**, not fully tested:
-`reordExtMemArbiterQueueDepth`: if not zero, it will instantiate a ReorderingExternalMemoryArbiter, which will prioritize memory requests that are on the same DRAM row. Memory requests are classified according to their DRAM bank (eight, for DDR3) and up to `reordExtMemArbiterQueueDepth` per bank are considered for such prioritization. This feature has been tested on FPGA, but its usefulness was not clear.
 
 `numMemoryPorts`: if not one, increases the number of output ports. Requests are distributed across multiple ports in a round-robin fashion. Tested in simulation but not on the FPGA.
