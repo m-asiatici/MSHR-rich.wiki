@@ -31,7 +31,7 @@ If **Enable linked list** is disabled, the MHA will stall as soon as an MSHR nee
 # External Memory
 Only memory systems with **one output** have been tested so far. Please get in touch with us if you want to try our development system with multiple output ports.
 
-Output **address width** should be greater than or equal to the address width of the input ports. **Address Offset** can be used to add a constant address offset to the addresses that have been received from the inputs before sending them to memory. It can be useful if the memory is mapped to an address range that does not start at address 0.
+Output **address width** should be greater than or equal to the address width of the input ports. **Address Offset** can be used to add a constant address offset to the addresses that have been received from the inputs before sending them to memory. It can be useful if the memory is mapped to an address range that does not start at address 0. The flow that generates the Vivado project and the SDK C code uses this address as a base address for the SpMV vector, which is the memory region that is accessed irregularly behind our memory system.
 
 **ID Width** is the width of `ARID` and `RID` on the output port. Currently, they will be always tied to 0 as the memory system expects the external memory to respond in-order. Get in touch with us if you want to test our experimental out-of-order memory interface.
 
